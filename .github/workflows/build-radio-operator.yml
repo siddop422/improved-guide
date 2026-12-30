@@ -1,0 +1,251 @@
+name: Build BREACH Zero Hour with ElevenLabs radio-filtered operator
+
+on:
+  pull_request:
+    branches: [build-windows-exe]
+  push:
+    branches: [build-radio-operator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            throw "FFmpeg installation failed."
+          }
+
+      - name: Download ElevenLabs recordings and slice every spoken line
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "Audio" | Out-Null
+
+          $urls = @{
+            "line_000" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/UgUU6v9uBKYHP44LfWRq/Jkcqnm99Uif71oejNVgJ/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Police%21%20Drop%20th_2026-12-30T16%3A53%3A06.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Police%2521%2520Drop%2520th_2026-12-30T16%253A53%253A06.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=y4Feh0TI4x-4xOVd1gr0MTHMzHo="
+            "line_001" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/XN7QN7khDpMe9cuQQIpy/VIWqA0OPF8iKAD9kpcKc/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_S%20W%20A%20T%21%20Get%20on_2026-12-30T16%3A56%3A46.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_S%2520W%2520A%2520T%2521%2520Get%2520on_2026-12-30T16%253A56%253A46.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=lM3kxN83IchqynckOE4tZLtJG4I="
+            "line_019" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/OiGkSS6WWHX1xtRos9TH/6fHvOdsfpTSzjp8Flrfk/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Cease%20fire%21%20Tha_2026-12-30T16%3A56%3A46.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Cease%2520fire%2521%2520Tha_2026-12-30T16%253A56%253A46.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=JdDmrx0j6Q4pUxGK7hoAXC3uE68="
+            "line_021" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/TXuZhRhXPDbwD5ikVFZF/aUmlPtBeFSCWUWkUsswc/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Unauthorized%20us_2026-12-30T16%3A56%3A48.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Unauthorized%2520us_2026-12-30T16%253A56%253A48.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=Z1gq2hCp46pkE7DNE85o8bMBchA="
+            "line_041" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/HdtM5B7u0DUbqd9nAsZB/tnz4eAEl6XilSy15Ox6f/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Clear%20so%20far._2026-12-30T16%3A56%3A50.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Clear%2520so%2520far._2026-12-30T16%253A56%253A50.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=YK3hWCA93IgOGQcsHMrDUDU3oF4="
+            "line_042" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/uC3eyZQiBOacbzYFPOh6/sw8kd30MFZiRUaYxuole/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Watch%20that%20door_2026-12-30T16%3A56%3A50.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Watch%2520that%2520door_2026-12-30T16%253A56%253A50.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=vvICL5auvcLMYu_t4zf5d9qaZS0="
+            "line_043" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/JvVL00Ge3XeL8VEzDKNf/teLXP4yJkUCjncpezfvG/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Moving%20to%20your%20_2026-12-30T16%3A56%3A55.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Moving%2520to%2520your%2520_2026-12-30T16%253A56%253A55.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=Zcccorcv4qH_zj9Re_FQccSVHZQ="
+            "swat" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/qLwURULt9CQ8iNr1Us8a/fAoqrRc3lbs2qJBYpKAr/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Show%20me%20your%20ha_2026-12-30T16%3A58%3A02.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Show%2520me%2520your%2520ha_2026-12-30T16%253A58%253A02.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=A5If1FkqI9Ngh_lRHH8r1LQAnCE="
+            "suspect" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/nRxurdDAIdRcexW8fLhl/a6ZWNhE85SN4ZVmkKdtD/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Okay%2C%20okay%21%20I%20g_2026-12-30T16%3A57%3A54.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Okay%252C%2520okay%2521%2520I%2520g_2026-12-30T16%253A57%253A54.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=SqLT72iU9W4FLGgoOgjz0QCdZPc="
+            "dispatch" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/qfSHxF31UG8UKOhHsTqq/xcLjCo95K8GWAIpu7r8T/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_All%20suspects%20ac_2026-12-30T16%3A58%3A49.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_All%2520suspects%2520ac_2026-12-30T16%253A58%253A49.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=RIVwSPgEnlWhO7-8zpsR2CATAnA="
+            "civilian" = "https://elevenlabsusercontent.com/database/workspace/b6f414f99b9d48f59fb5a83563314b47/content_generation/r5NkaYZcJvINx8lnQIB9/z5Vmvq5Sb2Nuj990nznr/content.mp3?response-content-disposition=attachment%3B%20filename%3D%22ElevenLabs_audio_elevenlabs-v4_Please%20don%27t%20sh_2026-12-30T16%3A59%3A17.mp3%22%3B%20filename%2A%3DUTF-8%27%27ElevenLabs_audio_elevenlabs-v4_Please%2520don%2527t%2520sh_2026-12-30T16%253A59%253A17.mp3&Expires=1798743600&KeyName=assets-cdn-key-1&Signature=tFT1yQGO4enIroG5R4R3TMXXzSk="
+          }
+
+          foreach ($key in $urls.Keys) {
+            $dest = Join-Path $PWD ("Audio/" + $key + ".mp3")
+            Invoke-WebRequest -Uri $urls[$key] -OutFile $dest -MaximumRedirection 5 -TimeoutSec 120
+            if (-not (Test-Path $dest) -or (Get-Item $dest).Length -lt 1000) {
+              throw "ElevenLabs audio download failed: $key"
+            }
+          }
+
+          # [game voice index, grouped audio file, first spoken word, last spoken word]
+          # Boundaries come from ElevenLabs Scribe word-level timestamps.
+          $segments = @(
+            @{i=2;s="swat";a=0.00;b=0.96},
+            @{i=3;s="swat";a=1.12;b=2.56},
+            @{i=4;s="swat";a=2.80;b=4.04},
+            @{i=5;s="swat";a=4.16;b=5.12},
+            @{i=6;s="swat";a=5.28;b=6.56},
+            @{i=7;s="swat";a=6.72;b=7.88},
+            @{i=8;s="swat";a=8.00;b=9.20},
+            @{i=9;s="swat";a=9.36;b=10.72},
+            @{i=10;s="swat";a=10.88;b=12.40},
+            @{i=11;s="swat";a=12.64;b=13.96},
+            @{i=12;s="swat";a=14.08;b=15.12},
+            @{i=13;s="swat";a=15.36;b=16.56},
+            @{i=14;s="swat";a=16.72;b=17.44},
+            @{i=15;s="swat";a=17.68;b=19.00},
+            @{i=16;s="swat";a=19.12;b=20.08},
+            @{i=17;s="swat";a=20.16;b=21.16},
+            @{i=18;s="swat";a=21.28;b=23.28},
+            @{i=20;s="swat";a=23.36;b=25.48},
+            @{i=24;s="swat";a=25.60;b=26.84},
+            @{i=25;s="swat";a=26.96;b=28.36},
+            @{i=26;s="swat";a=28.48;b=29.24},
+            @{i=44;s="swat";a=29.36;b=30.44},
+            @{i=45;s="swat";a=30.56;b=31.32},
+            @{i=46;s="swat";a=31.44;b=32.16},
+            @{i=47;s="swat";a=32.24;b=32.92},
+            @{i=48;s="swat";a=33.04;b=34.00},
+
+            @{i=22;s="dispatch";a=0.00;b=2.56},
+            @{i=23;s="dispatch";a=2.96;b=5.92},
+            @{i=32;s="dispatch";a=6.24;b=9.60},
+            @{i=33;s="dispatch";a=9.76;b=12.32},
+            @{i=34;s="dispatch";a=12.56;b=14.64},
+            @{i=35;s="dispatch";a=15.12;b=17.52},
+            @{i=36;s="dispatch";a=17.76;b=19.08},
+            @{i=37;s="dispatch";a=19.28;b=21.36},
+            @{i=38;s="dispatch";a=21.60;b=22.24},
+            @{i=39;s="dispatch";a=22.40;b=23.20},
+            @{i=40;s="dispatch";a=23.36;b=24.40},
+
+            @{i=27;s="suspect";a=0.00;b=1.76},
+            @{i=28;s="suspect";a=2.08;b=2.88},
+            @{i=29;s="suspect";a=3.12;b=4.08},
+            @{i=30;s="suspect";a=4.56;b=5.68},
+            @{i=49;s="suspect";a=6.08;b=6.96},
+            @{i=50;s="suspect";a=7.28;b=8.80},
+
+            @{i=31;s="civilian";a=0.00;b=1.12},
+            @{i=51;s="civilian";a=1.52;b=3.20}
+          )
+
+          foreach ($seg in $segments) {
+            $src = Join-Path $PWD ("Audio/" + $seg.s + ".mp3")
+            $out = Join-Path $PWD ("Audio/line_{0:D3}.wav" -f $seg.i)
+            $start = [Math]::Max(0.0, [double]$seg.a - 0.04)
+            $duration = ([double]$seg.b + 0.08) - $start
+            $startArg = $start.ToString("0.000", [Globalization.CultureInfo]::InvariantCulture)
+            $durationArg = $duration.ToString("0.000", [Globalization.CultureInfo]::InvariantCulture)
+            & ffmpeg -hide_banner -loglevel error -y -i $src -ss $startArg -t $durationArg -ac 1 -ar 24000 -c:a pcm_s16le -f wav $out
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "Failed to slice voice line $($seg.i)" }
+          }
+
+          # These seven already exist as separately generated one-line ElevenLabs performances.
+          $singles = @(
+            @{i=0;key="line_000";d=1.84},
+            @{i=1;key="line_001";d=2.48},
+            @{i=19;key="line_019";d=2.08},
+            @{i=21;key="line_021";d=2.08},
+            @{i=41;key="line_041";d=1.12},
+            @{i=42;key="line_042";d=1.28},
+            @{i=43;key="line_043";d=1.44}
+          )
+          foreach ($seg in $singles) {
+            $src = Join-Path $PWD ("Audio/" + $seg.key + ".mp3")
+            $out = Join-Path $PWD ("Audio/line_{0:D3}.wav" -f $seg.i)
+            $duration = ([double]$seg.d + 0.10).ToString("0.000", [Globalization.CultureInfo]::InvariantCulture)
+            & ffmpeg -hide_banner -loglevel error -y -i $src -t $duration -ac 1 -ar 24000 -c:a pcm_s16le -f wav $out
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $out)) { throw "Failed to convert voice line $($seg.i)" }
+          }
+
+          # Fail if even one of the 52 game dialogue entries is missing.
+          for ($i = 0; $i -lt 52; $i++) {
+            $wav = Join-Path $PWD ("Audio/line_{0:D3}.wav" -f $i)
+            if (-not (Test-Path $wav)) { throw "Missing voice resource $i" }
+          }
+
+          $rc = @()
+          for ($i = 0; $i -lt 52; $i++) {
+            $rc += ('{0} RCDATA "Audio/line_{1:D3}.wav"' -f (100 + $i), $i)
+          }
+          [System.IO.File]::WriteAllLines("voices.rc", $rc, [System.Text.UTF8Encoding]::new($false))
+          "Prepared 52 ElevenLabs WAV voice resources."
+
+      - name: Patch audio fallback and existing compile typo
+        shell: pwsh
+        run: |
+          $path = "BREACH-V12.cpp"
+          $src = [System.IO.File]::ReadAllText($path)
+
+          $broken = 's.assign((int)(24000*len),0); // reuse buffer, no alloc per soundfloat low=0;for'
+          if (-not $src.Contains($broken)) {
+            throw "Expected sound-generation line was not found; refusing to patch an unknown source version."
+          }
+          $src = $src.Replace($broken, 's.assign((int)(24000*len),0); float low=0;for')
+
+          # Add a dedicated analog-radio DSP path, used only by dispatcher/operator lines.
+          $playPattern = '(?s)void play\(int c,const short\*p,int n,float vol\)\{.*?\}\s*struct VQ\{int i;DWORD t;\};'
+          $playReplacement = @'
+          void play(int c,const short*p,int n,float vol,bool radio=false){
+           if(!ch[c]||!p||n<=0)return;
+           waveOutReset(ch[c]);if(hd[c].dwFlags&WHDR_PREPARED)waveOutUnprepareHeader(ch[c],&hd[c],sizeof hd[c]);
+           const int pre=radio?240:0,post=radio?480:0;
+           buf[c].assign(n+pre+post,0);
+           if(radio){
+            // 24 kHz analog radio emulation: 280-3400 Hz band-pass, compression,
+            // gentle saturation, coarse quantisation and a very quiet static bed.
+            const float hpA=expf(-6.2831853f*280.f/24000.f);
+            const float lpA=1.f-expf(-6.2831853f*3400.f/24000.f);
+            float last=0,high=0,low=0,env=4500.f;
+            for(int i=0;i<n;i++){
+             float raw=(float)p[i]*vol;
+             high=hpA*(high+raw-last);last=raw;
+             low+=lpA*(high-low);
+             float level=fabsf(low);env+=(level-env)*(level>env?.12f:.004f);
+             float sample=low;
+             if(env>9000.f)sample*=powf(9000.f/env,.68f);
+             sample=24000.f*tanhf(sample/24000.f);
+             sample+=(float)(rand()%401-200)*.5f;
+             sample=floorf(sample/24.f)*24.f;
+             buf[c][pre+i]=(short)max(-30000.f,min(30000.f,sample));
+            }
+            // Short push-to-talk / squelch bursts at the beginning and end.
+            for(int i=0;i<pre;i++){float fade=1.f-(float)i/pre;buf[c][i]=(short)((rand()%2001-1000)*fade*.55f);}
+            for(int i=0;i<post;i++){float fade=1.f-(float)i/post;buf[c][pre+n+i]=(short)((rand()%2001-1000)*fade*.5f);}
+           }else{
+            for(int i=0;i<n;i++)buf[c][i]=(short)max(-32000.f,min(32000.f,p[i]*vol));
+           }
+           hd[c]={};hd[c].lpData=(LPSTR)buf[c].data();hd[c].dwBufferLength=(DWORD)(buf[c].size()*sizeof(short));
+           waveOutPrepareHeader(ch[c],&hd[c],sizeof hd[c]);waveOutWrite(ch[c],&hd[c],sizeof hd[c]);
+          }
+          struct VQ{int i;DWORD t;};
+          '@
+          $playRx = [regex]::new($playPattern)
+          if (-not $playRx.IsMatch($src)) { throw "Could not find the original play() function for radio DSP patch." }
+          $src = $playRx.Replace($src, $playReplacement, 1)
+
+          $pattern = '(?s)struct VQ\{int i;DWORD t;\};std::vector<VQ> vq;DWORD said\[128\];\s*void voice\(int i\)\{.*?\}\s*void say\(const char\* s,int pitch=0,bool me=false\)\{.*?\}\s*void pump\(\)\{.*?\}\s*(?=void bang\()'
+          $replacement = @'
+          struct VQ{int i;DWORD t;bool me;};std::vector<VQ> vq;DWORD said[128]={};
+          void voice(int i,bool me=false){
+           snprintf(msg,sizeof msg,"%s",LN[i]);msgT=3;
+           HRSRC r=FindResourceA(0,MAKEINTRESOURCEA(100+i),(LPCSTR)RT_RCDATA);
+           if(r){const char*d=(const char*)LockResource(LoadResource(0,r));DWORD bytes=SizeofResource(0,r);
+            bool radio=(i==22||i==23||(i>=32&&i<=40));\n           if(d&&bytes>44){play(0,(const short*)(d+44),(bytes-44)/2,1.3f,radio);return;}}
+           ISpVoice* sp=me?vMe:vNpc;
+           if(sp){WCHAR wide[256]={0};MultiByteToWideChar(CP_ACP,0,LN[i],-1,wide,256);sp->Speak(wide,SPF_ASYNC,0);}
+          }
+          void say(const char* s,int pitch=0,bool me=false){int n=sizeof LN/sizeof *LN;DWORD now=GetTickCount();
+           for(int i=0;i<n;i++)if(!strcmp(s,LN[i])){if(now-said[i]<3000)return;said[i]=now;if(me){vq.clear();voice(i,true);}else if(vq.size()<3)vq.push_back({i,now,false});}}
+          void pump(){static DWORD nextVoice=0;if(hd[0].lpData&&!(hd[0].dwFlags&WHDR_DONE))return;
+           if(GetTickCount()<nextVoice)return;
+           while(!vq.empty()){VQ v=vq.front();vq.erase(vq.begin());if(GetTickCount()-v.t<5000){voice(v.i,v.me);nextVoice=GetTickCount()+1800;return;}}}
+          '@
+          $rx = [regex]::new($pattern)
+          if (-not $rx.IsMatch($src)) {
+            throw "Could not locate the voice block; refusing to patch an unknown source version."
+          }
+          $src = $rx.Replace($src, $replacement, 1)
+          [System.IO.File]::WriteAllText($path, $src, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Initialize MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile embedded wave resources
+        shell: cmd
+        run: |
+          rc /nologo /fo voices.res voices.rc
+          if errorlevel 1 exit /b 1
+
+      - name: Build Windows executable
+        shell: cmd
+        run: |
+          cl /nologo /O2 /EHsc /std:c++17 /DWIN32_LEAN_AND_MEAN /DNOMINMAX BREACH-V12.cpp voices.res /link /SUBSYSTEM:WINDOWS /OUT:BREACH-Zero-Hour-Radio-Operator.exe opengl32.lib glu32.lib winmm.lib ole32.lib sapi.lib user32.lib gdi32.lib
+          if errorlevel 1 exit /b 1
+
+      - name: Upload voiced executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BREACH-Zero-Hour-Radio-Operator-Windows-x64
+          path: BREACH-Zero-Hour-ElevenLabs.exe
+          if-no-files-found: error
+          retention-days: 30

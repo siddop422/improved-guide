@@ -1,0 +1,68 @@
+name: Build BREACH Zero Hour (Windows x64)
+
+on:
+  push:
+    branches: [build-windows-exe]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Patch missing-asset fallback and compile typo
+        shell: pwsh
+        run: |
+          $path = "BREACH-V12.cpp"
+          $src = [System.IO.File]::ReadAllText($path)
+
+          $broken = 's.assign((int)(24000*len),0); // reuse buffer, no alloc per soundfloat low=0;for'
+          if (-not $src.Contains($broken)) {
+            throw "Expected sound-generation line was not found; refusing to patch an unknown source version."
+          }
+          $src = $src.Replace($broken, 's.assign((int)(24000*len),0); float low=0;for')
+
+          $pattern = '(?s)struct VQ\{int i;DWORD t;\};std::vector<VQ> vq;DWORD said\[128\];\s*void voice\(int i\)\{.*?\}\s*void say\(const char\* s,int pitch=0,bool me=false\)\{.*?\}\s*void pump\(\)\{.*?\}'
+          $replacement = @'
+          struct VQ{int i;DWORD t;bool me;};std::vector<VQ> vq;DWORD said[128]={};
+          void voice(int i,bool me=false){
+           snprintf(msg,sizeof msg,"%s",LN[i]);msgT=3;
+           HRSRC r=FindResourceA(0,MAKEINTRESOURCEA(100+i),(LPCSTR)RT_RCDATA);
+           if(r){const char*d=(const char*)LockResource(LoadResource(0,r));DWORD bytes=SizeofResource(0,r);
+            if(d&&bytes>44){play(0,(const short*)(d+44),(bytes-44)/2,1.3f);return;}}
+           ISpVoice* sp=me?vMe:vNpc;
+           if(sp){WCHAR wide[256]={0};MultiByteToWideChar(CP_ACP,0,LN[i],-1,wide,256);sp->Speak(wide,SPF_ASYNC,0);}
+          }
+          void say(const char* s,int pitch=0,bool me=false){int n=sizeof LN/sizeof *LN;DWORD now=GetTickCount();
+           for(int i=0;i<n;i++)if(!strcmp(s,LN[i])){if(now-said[i]<3000)return;said[i]=now;if(me){vq.clear();voice(i,true);}else if(vq.size()<3)vq.push_back({i,now,false});}}
+          void pump(){static DWORD nextVoice=0;if(hd[0].lpData&&!(hd[0].dwFlags&WHDR_DONE))return;
+           if(GetTickCount()<nextVoice)return;
+           while(!vq.empty()){VQ v=vq.front();vq.erase(vq.begin());if(GetTickCount()-v.t<5000){voice(v.i,v.me);nextVoice=GetTickCount()+1800;return;}}}
+          '@
+          $rx = [regex]::new($pattern)
+          if (-not $rx.IsMatch($src)) {
+            throw "Could not locate the voice block; refusing to patch an unknown source version."
+          }
+          $src = $rx.Replace($src, $replacement, 1)
+          [System.IO.File]::WriteAllText($path, $src, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Build executable with MSVC
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /O2 /EHsc /std:c++17 /DWIN32_LEAN_AND_MEAN /DNOMINMAX BREACH-V12.cpp /link /SUBSYSTEM:WINDOWS /OUT:BREACH-Zero-Hour.exe opengl32.lib glu32.lib winmm.lib ole32.lib sapi.lib user32.lib gdi32.lib
+          if errorlevel 1 exit /b 1
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BREACH-Zero-Hour-Windows-x64
+          path: BREACH-Zero-Hour.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -247,6 +247,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BREACH-Zero-Hour-Radio-Operator-Windows-x64
-          path: BREACH-Zero-Hour-ElevenLabs.exe
+          path: BREACH-Zero-Hour-Radio-Operator.exe
           if-no-files-found: error
           retention-days: 30

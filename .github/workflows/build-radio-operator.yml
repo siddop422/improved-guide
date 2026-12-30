@@ -208,7 +208,8 @@ jobs:
            snprintf(msg,sizeof msg,"%s",LN[i]);msgT=3;
            HRSRC r=FindResourceA(0,MAKEINTRESOURCEA(100+i),(LPCSTR)RT_RCDATA);
            if(r){const char*d=(const char*)LockResource(LoadResource(0,r));DWORD bytes=SizeofResource(0,r);
-            bool radio=(i==22||i==23||(i>=32&&i<=40));\n           if(d&&bytes>44){play(0,(const short*)(d+44),(bytes-44)/2,1.3f,radio);return;}}
+            bool radio=(i==22||i==23||(i>=32&&i<=40));
+           if(d&&bytes>44){play(0,(const short*)(d+44),(bytes-44)/2,1.3f,radio);return;}}
            ISpVoice* sp=me?vMe:vNpc;
            if(sp){WCHAR wide[256]={0};MultiByteToWideChar(CP_ACP,0,LN[i],-1,wide,256);sp->Speak(wide,SPF_ASYNC,0);}
           }

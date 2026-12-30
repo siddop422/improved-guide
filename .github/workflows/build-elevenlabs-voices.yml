@@ -1,6 +1,8 @@
 name: Build BREACH Zero Hour with real ElevenLabs voices
 
 on:
+  pull_request:
+    branches: [build-windows-exe]
   push:
     branches: [build-elevenlabs-voices]
   workflow_dispatch:

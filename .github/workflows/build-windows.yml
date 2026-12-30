@@ -27,13 +27,9 @@ jobs:
           }
           $src = $src.Replace($broken, 's.assign((int)(24000*len),0); float low=0;for')
 
-          $loopEnd = 's[i]=(short)(low*e*30);}'
-          if (-not $src.Contains($loopEnd)) {
-            throw "Expected sound-loop terminator was not found; refusing to patch an unknown source version."
           }
-          $src = $src.Replace($loopEnd, 's[i]=(short)(low*e*30);}}')
 
-          $pattern = '(?s)struct VQ\{int i;DWORD t;\};std::vector<VQ> vq;DWORD said\[128\];\s*void voice\(int i\)\{.*?\}\s*void say\(const char\* s,int pitch=0,bool me=false\)\{.*?\}\s*void pump\(\)\{.*?\}'
+          $pattern = '(?s)struct VQ\{int i;DWORD t;\};std::vector<VQ> vq;DWORD said\[128\];\s*void voice\(int i\)\{.*?\}\s*void say\(const char\* s,int pitch=0,bool me=false\)\{.*?\}\s*void pump\(\)\{.*?\}\s*(?=void bang\()'
           $replacement = @'
           struct VQ{int i;DWORD t;bool me;};std::vector<VQ> vq;DWORD said[128]={};
           void voice(int i,bool me=false){

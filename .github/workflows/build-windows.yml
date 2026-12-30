@@ -24,7 +24,6 @@ jobs:
           $broken = 's.assign((int)(24000*len),0); // reuse buffer, no alloc per soundfloat low=0;for'
           if (-not $src.Contains($broken)) {
             throw "Expected sound-generation line was not found; refusing to patch an unknown source version."
-          }
           $src = $src.Replace($broken, 's.assign((int)(24000*len),0); float low=0;for')
 
           }
